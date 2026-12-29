@@ -238,7 +238,7 @@ DispatcherAction Mesh::onRecvPacket(Packet* pkt) {
         // for each matching channel, try to decrypt data
         for (int j = 0; j < num; j++) {
           // decrypt, checking MAC is valid
-          uint8_t data[MAX_PACKET_PAYLOAD];
+          uint8_t data[MAX_PACKET_PAYLOAD + CIPHER_BLOCK_SIZE];   // room for block rounding and a terminator
           int len = Utils::MACThenDecrypt(channels[j].secret, data, macAndData, pkt->payload_len - i);
           if (len > 0) {  // success!
             onGroupDataRecv(pkt, pkt->getPayloadType(), channels[j], data, len);
