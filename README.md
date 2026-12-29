@@ -1,4 +1,4 @@
-This is a fork that includes a bot that responds to test messages in #test channel
+This is a fork that includes a bot that responds to test messages in #test channel, for Heltec V3
 
 ## About MeshCore
 
