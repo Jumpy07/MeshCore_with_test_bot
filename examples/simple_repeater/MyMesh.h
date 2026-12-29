@@ -54,6 +54,9 @@
 #include <helpers/RegionMap.h>
 #include <helpers/RoutingPolicy.h>
 #include "RateLimiter.h"
+#ifdef WITH_TEST_BOT
+#include "TestBot.h"
+#endif
 
 
 struct RepeaterStats {
@@ -284,6 +287,12 @@ protected:
   void onControlDataRecv(mesh::Packet* packet) override;
 
   void sendFloodReply(mesh::Packet* packet, unsigned long delay_millis, uint8_t path_hash_size);
+
+#ifdef WITH_TEST_BOT
+  TestBot test_bot;
+  int searchChannelsByHash(const uint8_t* hash, mesh::GroupChannel channels[], int max_matches) override;
+  void onGroupDataRecv(mesh::Packet* packet, uint8_t type, const mesh::GroupChannel& channel, uint8_t* data, size_t len) override;
+#endif
 
   // Build the DHCP hostname from the current node name and hand it to the
   // link. Only automatic links carry one: a plain Wi-Fi observer keeps the

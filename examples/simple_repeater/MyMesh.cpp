@@ -613,6 +613,40 @@ void MyMesh::sendFloodReply(mesh::Packet* packet, unsigned long delay_millis, ui
   }
 }
 
+#ifdef WITH_TEST_BOT
+int MyMesh::searchChannelsByHash(const uint8_t* hash, mesh::GroupChannel channels[], int max_matches) {
+  if (!test_bot.enabled || max_matches < 1) return 0;
+
+  mesh::GroupChannel ch;
+  memset(ch.secret, 0, sizeof(ch.secret));
+  memcpy(ch.secret, TESTBOT_CHANNEL_KEY, sizeof(TESTBOT_CHANNEL_KEY));
+  mesh::Utils::sha256(ch.hash, sizeof(ch.hash), ch.secret, sizeof(TESTBOT_CHANNEL_KEY));
+  if (memcmp(ch.hash, hash, sizeof(ch.hash)) != 0) return 0;
+
+  channels[0] = ch;
+  return 1;
+}
+
+void MyMesh::onGroupDataRecv(mesh::Packet* packet, uint8_t type, const mesh::GroupChannel& channel, uint8_t* data, size_t len) {
+  if (type != PAYLOAD_TYPE_GRP_TXT || len < 6 || (data[4] >> 2) != 0) return;   // plain text only
+  if (!packet->isRouteFlood() || recv_pkt_region == NULL) return;   // not a region we are allowed to flood
+
+  data[len] = 0;   // Mesh.cpp leaves room for this terminator
+  char sender[TESTBOT_MAX_NAME + 1];
+  if (!TestBot::parse((const char *) &data[5], _prefs.node_name, sender)) return;
+  if (!test_bot.allow(sender, millis())) return;
+
+  uint8_t temp[5 + 144];
+  uint32_t timestamp = getRTCClock()->getCurrentTimeUnique();
+  memcpy(temp, &timestamp, 4);
+  temp[4] = 0;   // plain text
+  int text_len = TestBot::format((char *) &temp[5], sizeof(temp) - 5, _prefs.node_name, sender, packet->getPathHashCount());
+
+  mesh::Packet* reply = createGroupDatagram(PAYLOAD_TYPE_GRP_TXT, channel, temp, 5 + text_len);
+  if (reply) sendFloodReply(reply, getRNG()->nextInt(2000, 5000), packet->getPathHashSize());   // same region as the request
+}
+#endif
+
 bool MyMesh::allowPacketForward(const mesh::Packet *packet) {
   if (_prefs.disable_fwd) return false;
   if (packet->isRouteFlood()
@@ -1852,6 +1886,11 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
 #elif defined(WITH_MQTT_BRIDGE)
   } else if (memcmp(command, "discover.scopes", 15) == 0) {
     strcpy(reply, "Err - neighbors not enabled in this build");
+#endif
+#ifdef WITH_TEST_BOT
+  } else if (strcmp(command, "bot") == 0 || strcmp(command, "bot on") == 0 || strcmp(command, "bot off") == 0) {
+    if (command[3]) test_bot.enabled = strcmp(&command[4], "on") == 0;   // back on after a reboot
+    sprintf(reply, "> bot is %s", test_bot.enabled ? "on" : "off");
 #endif
   } else{
     _cli.handleCommand(sender_timestamp, command, reply);  // common CLI commands
